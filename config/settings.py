@@ -36,6 +36,13 @@ def _ler_booleano(nome: str, padrao: bool = False) -> bool:
     return valor.strip().lower() in {"1", "true", "sim", "yes", "on"}
 
 
+# Arquivo diário opcional; por padrão, a auditoria grava apenas no arquivo da execução.
+AUDITORIA_ARQUIVO_DIARIO = _ler_booleano(
+    "AUDITORIA_ARQUIVO_DIARIO",
+    padrao=False,
+)
+
+
 # Saída detalhada no terminal é útil no desenvolvimento, mas gera limpeza de
 # tela, consultas extras ao banco e muito texto a cada promoção.
 EXIBIR_DIAGNOSTICO_TERMINAL = _ler_booleano(

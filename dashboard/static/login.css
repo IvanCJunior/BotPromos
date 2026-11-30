@@ -1,0 +1,18 @@
+
+*{box-sizing:border-box}
+:root{--purple:#7651a8;--dark:#553477;--bg:#f7f6fa;--text:#292536;--muted:#817b8c;--border:#ece8f1}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+.painel{width:min(420px,100%);background:white;border:1px solid var(--border);border-radius:16px;padding:34px;box-shadow:0 8px 28px rgba(48,31,67,.06)}
+.marca-login{display:flex;align-items:center;gap:13px;margin-bottom:28px}
+.marca-login img{width:58px;height:58px;object-fit:contain;border-radius:8px}
+.marca-login h1{margin:0;color:var(--dark);font-size:24px}
+.painel h2{margin:0 0 8px;font-size:21px}
+.sub{color:var(--muted);margin:0 0 24px;line-height:1.5;font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:16px 0 7px}
+input{width:100%;padding:13px;border:1px solid #e3deea;border-radius:9px;font-size:14px}
+input:focus{outline:none;border-color:var(--purple);box-shadow:0 0 0 3px rgba(118,81,168,.10)}
+button{width:100%;margin-top:22px;padding:13px;border:0;border-radius:9px;background:var(--purple);color:white;font-weight:700;font-size:15px;cursor:pointer}
+button:hover{background:var(--dark)}
+button:disabled{opacity:.6}
+.erro{display:none;margin-top:14px;padding:11px;border-radius:8px;background:#fff0f0;color:#a12626;font-size:13px}
+.rodape{margin-top:24px;color:#98a2b3;font-size:12px;text-align:center}
