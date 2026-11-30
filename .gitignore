@@ -11,3 +11,11 @@ logs/
 .DS_Store
 .vscode/
 .idea/
+
+# Dados e componentes operacionais privados
+*.db
+*.sqlite
+*.sqlite3
+dashboard/bot_controller.py
+
+dashboard/bot_controller_PRIVADO.py

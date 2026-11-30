@@ -1,0 +1,40 @@
+# BotPromos — Versão pública
+
+## Sobre o projeto
+
+O BotPromos é um sistema de monitoramento e gerenciamento de promoções, com painel web, autenticação de usuários, estatísticas e administração.
+
+## Recursos do painel
+
+- Consulta e filtragem de promoções.
+- Indicadores e estatísticas.
+- Gerenciamento de usuários.
+- Administração de canais do Telegram.
+- Interface de gerenciamento do sistema.
+- Terminal demonstrativo de eventos.
+
+## Segurança e demonstração
+
+Esta versão pública utiliza um controlador demonstrativo.
+
+- Os comandos de iniciar e desligar o robô estão desabilitados.
+- O painel não acessa os processos reais do robô.
+- Os registros exibidos são demonstrativos.
+- Credenciais, sessões e dados operacionais não fazem parte da distribuição pública.
+
+## Execução local
+
+Requisitos:
+- Windows 10 ou superior.
+- Python instalado.
+- Dependências do projeto instaladas.
+
+Execute dentro da pasta do projeto:
+
+python -m dashboard.web
+
+Acesse: http://127.0.0.1:8000/login
+
+## Observação
+
+A versão pública é destinada à demonstração da interface e das funcionalidades administrativas. O controlador operacional permanece separado e não deve ser distribuído publicamente.

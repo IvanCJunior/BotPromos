@@ -4,98 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BotPromos</title>
-    <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: Arial, sans-serif; background: #f5f7fb; color: #18212f; }
-        header { background: #111827; color: white; padding: 20px 32px; display: flex; justify-content: space-between; align-items: center; }
-        header h1 { margin: 0; font-size: 24px; }
-        .online { color: #047857; background: #ecfdf5; padding: 5px 9px; border-radius: 20px; font-size: 12px; font-weight: bold; }
-        main { max-width: 1200px; margin: 28px auto; padding: 0 20px; }
-        .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
-        .card, .tabela { background: white; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.04); }
-        .card { padding: 20px; }
-        .card small { display: block; color: #6b7280; margin-bottom: 8px; }
-        .card strong { font-size: 30px; }
-        .filtros { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 10px; margin-bottom: 12px; }
-        input, select { width: 100%; min-width: 0; padding: 12px; border: 1px solid #d1d5db; border-radius: 9px; background: white; color: #18212f; }
-        button { padding: 12px 18px; border: 0; border-radius: 9px; background: #111827; color: white; cursor: pointer; }
-        button:hover { background: #374151; }
-        .acoes { display: flex; gap: 10px; margin-bottom: 18px; }
-        .resultado { color: #6b7280; font-size: 13px; margin-bottom: 12px; }
-        .tabela { overflow: hidden; }
-        .tabela-scroll { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { text-align: left; padding: 13px; border-bottom: 1px solid #eef0f3; font-size: 14px; vertical-align: top; }
-        th { background: #f9fafb; color: #4b5563; }
-        .mensagem { max-width: 430px; white-space: pre-line; overflow-wrap: anywhere; }
-        .preco, .cupom { font-weight: bold; }
-        a { color: #2563eb; text-decoration: none; }
-        a:hover { text-decoration: underline; }
-        .muted { color: #6b7280; }
-        @media (max-width: 1000px) { .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 600px) {
-            header { padding: 18px; }
-            main { padding: 0 12px; }
-            .cards { grid-template-columns: 1fr; }
-            .filtros { grid-template-columns: 1fr; }
-            .acoes button { flex: 1; }
-        }
-
-        .modal-detalhes[hidden] { display: none !important; }
-        .modal-detalhes {
-            position: fixed; inset: 0; z-index: 1000;
-            background: rgba(15, 23, 42, .65);
-            display: flex; align-items: center; justify-content: center;
-            padding: 20px;
-        }
-        .modal-conteudo {
-            background: white; color: #18212f; width: 100%;
-            max-width: 850px; max-height: 90vh; overflow-y: auto;
-            border-radius: 12px; padding: 24px;
-            box-shadow: 0 15px 50px rgba(0,0,0,.25);
-        }
-        .modal-cabecalho {
-            display: flex; justify-content: space-between;
-            align-items: center; gap: 12px; margin-bottom: 20px;
-        }
-        .modal-cabecalho h2 { margin: 0; font-size: 22px; }
-        .modal-cabecalho button {
-            padding: 9px 12px; cursor: pointer; border: 1px solid #d1d5db;
-            border-radius: 8px; background: white;
-        }
-        .detalhes-grade {
-            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px; margin-bottom: 20px;
-        }
-        .detalhe-campo {
-            min-width: 0; padding: 12px; border: 1px solid #e5e7eb;
-            border-radius: 8px; overflow-wrap: anywhere;
-        }
-        .detalhe-campo strong {
-            display: block; color: #6b7280; font-size: 12px;
-            margin-bottom: 6px;
-        }
-        .detalhe-mensagem {
-            white-space: pre-wrap; overflow-wrap: anywhere;
-            background: #f8fafc; border-radius: 8px;
-            padding: 14px; margin: 8px 0 20px;
-        }
-        .detalhe-imagem {
-            display: block; max-width: 100%; max-height: 320px;
-            object-fit: contain; margin: 12px 0 20px;
-        }
-        @media (max-width: 600px) {
-            .detalhes-grade { grid-template-columns: 1fr; }
-            .modal-conteudo { padding: 16px; }
-        }
-
-    </style>
+    <link rel="stylesheet" href="/premium.css">
 </head>
 <body>
-    <header>
+
+<header>
+    <div class="marca">
+        <img src="/logo.png" alt="Logo BotPromos">
         <h1>BotPromos</h1>
-        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span><span class="online">● ONLINE</span> Dashboard</span><span id="usuarioLogado" style="font-size:13px"></span><a id="linkAdmin" href="/admin" style="display:none;color:#fff;background:#374151;padding:8px 11px;border-radius:8px">Administração</a><button onclick="sairPainel()" style="padding:8px 11px">Sair</button></div>
-    </header>
+    </div>
+    <div class="cabecalho-acoes">
+        <span class="online">&#9679; ONLINE</span>
+        <span>Dashboard</span>
+        <span id="usuarioLogado"></span>
+        <a id="linkAdmin" href="/admin">Administra&#231;&#227;o</a>
+        <button onclick="sairPainel()">Sair</button>
+    </div>
+</header>
+
 
     <main>
         <section class="cards">
@@ -160,9 +86,25 @@
 
         <div class="acoes">
             <button onclick="limparFiltros()">Limpar filtros</button>
+            <button type="button" onclick="exportarRelatorio('csv')">Exportar CSV</button>
+            <button type="button" onclick="exportarRelatorio('xlsx')">Exportar Excel</button>
         </div>
 
         <div id="resultado" class="resultado">Carregando promoções...</div>
+        <div class="paginacao" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0;">
+            <label for="porPagina">Registros por página:</label>
+            <select id="porPagina" onchange="carregar(1)" style="max-width:110px;">
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" id="paginaAnterior" onclick="carregar(paginaAtual - 1)" disabled>Anterior</button>
+                <span id="paginaInfo">Página 1 de 1</span>
+                <button type="button" id="paginaProxima" onclick="carregar(paginaAtual + 1)" disabled>Próxima</button>
+            </div>
+        </div>
 
         <section class="tabela">
             <div class="tabela-scroll">
@@ -191,7 +133,7 @@
         <div class="modal-conteudo">
             <div class="modal-cabecalho">
                 <h2 id="tituloDetalhes">Detalhes da promoção</h2>
-                <button type="button" onclick="fecharDetalhes()" aria-label="Fechar">Fechar ?</button>
+                <button type="button" onclick="fecharDetalhes()" aria-label="Fechar">Fechar</button>
             </div>
             <div id="conteudoDetalhes">Carregando...</div>
         </div>
@@ -201,6 +143,7 @@
     <script>
         let lojasCarregadas = false;
         let tokenCSRF = "";
+        let paginaAtual = 1;
 
         async function prepararSessao() {
             const resposta = await fetch("/api/me");
@@ -208,7 +151,9 @@
             const dados = await resposta.json();
             tokenCSRF = dados.csrf;
             document.getElementById("usuarioLogado").textContent = dados.usuario.nome;
-            if (dados.usuario.papel === "admin") document.getElementById("linkAdmin").style.display = "inline-block";
+            if (dados.usuario.papel === "admin") {
+                document.getElementById("linkAdmin").style.display = "inline-block";
+            }
         }
 
         async function sairPainel() {
@@ -318,7 +263,8 @@
             }
         }
 
-        async function carregar() {
+        async function carregar(pagina = 1) {
+            paginaAtual = Math.max(1, Number(pagina) || 1);
             const busca = document.getElementById("busca").value.trim();
             const loja = document.getElementById("loja").value;
             const cupom = document.getElementById("cupom").value;
@@ -340,7 +286,9 @@
                 data_inicio: dataInicio,
                 data_fim: dataFim,
                 preco_min: precoMin,
-                preco_max: precoMax
+                preco_max: precoMax,
+                pagina: String(paginaAtual),
+                por_pagina: document.getElementById("porPagina").value
             });
 
             const tabela = document.getElementById("lista");
@@ -374,8 +322,15 @@
                     lojasCarregadas = true;
                 }
 
+                paginaAtual = dados.pagina || 1;
                 document.getElementById("resultado").textContent =
-                    dados.items.length + " promoção(ões) encontrada(s). Exibindo no máximo 200.";
+                    dados.total + " promoção(ões) encontrada(s). Exibindo " +
+                    dados.items.length + " nesta página.";
+                document.getElementById("paginaInfo").textContent =
+                    "Página " + dados.pagina + " de " + dados.total_paginas;
+                document.getElementById("paginaAnterior").disabled = dados.pagina <= 1;
+                document.getElementById("paginaProxima").disabled =
+                    dados.pagina >= dados.total_paginas;
 
                 if (!dados.items.length) {
                     tabela.innerHTML = '<tr><td colspan="7" class="muted">Nenhuma promoção encontrada.</td></tr>';
@@ -398,6 +353,26 @@
                 tabela.innerHTML = '<tr><td colspan="7" class="muted">Verifique se o servidor está funcionando e tente novamente.</td></tr>';
                 console.error(erro);
             }
+        }
+
+        function exportarRelatorio(formato) {
+            const parametros = new URLSearchParams({
+                busca: document.getElementById("busca").value.trim(),
+                loja: document.getElementById("loja").value,
+                cupom: document.getElementById("cupom").value,
+                data_inicio: document.getElementById("data_inicio").value,
+                data_fim: document.getElementById("data_fim").value,
+                preco_min: document.getElementById("preco_min").value,
+                preco_max: document.getElementById("preco_max").value
+            });
+            const minimo = parametros.get("preco_min");
+            const maximo = parametros.get("preco_max");
+            if (minimo && maximo && Number(minimo) > Number(maximo)) {
+                document.getElementById("resultado").textContent =
+                    "O preço mínimo não pode ser maior que o máximo.";
+                return;
+            }
+            window.location.href = "/api/exportar/" + formato + "?" + parametros.toString();
         }
 
         function limparFiltros() {

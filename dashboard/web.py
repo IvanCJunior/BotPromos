@@ -1,4 +1,9 @@
 import json
+import os
+import csv
+import io
+import zipfile
+from xml.sax.saxutils import escape as xml_escape
 import sqlite3
 import secrets
 import time
@@ -9,9 +14,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from dashboard import auth_store
+if os.getenv("BOTPROMOS_MODO_PRIVADO", "0") == "1":
+    from dashboard import bot_controller_PRIVADO as bot_controller
+else:
+    from dashboard import bot_controller_publico as bot_controller
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-BANCO = BASE_DIR / "promocoes.db"
+BANCO = Path(os.getenv("BOTPROMOS_DB_PATH", str(BASE_DIR / "promocoes.db"))).resolve()
 PASTA_SITE = Path(__file__).resolve().parent / "static"
 
 
@@ -51,72 +60,116 @@ def buscar_resumo():
 
 def buscar_promocoes(busca="", loja="", cupom="todos",
                      data_inicio="", data_fim="",
-                     preco_min="", preco_max=""):
+                     preco_min="", preco_max="", limite=200):
+    """Busca promoções com os filtros do painel. limite=None retorna todos."""
     conexao = abrir_banco()
-
-    consulta = """
-        SELECT id, canal, data, mensagem, link, preco, cupom, loja
-        FROM promocoes
-        WHERE 1 = 1
-    """
-    parametros = []
-
-    if busca:
-        termo = f"%{busca}%"
-        consulta += """
-            AND (
-                mensagem LIKE ?
-                OR canal LIKE ?
-                OR loja LIKE ?
-                OR cupom LIKE ?
-            )
+    try:
+        consulta = """
+            SELECT id, canal, data, mensagem, link, preco, cupom, loja
+            FROM promocoes
+            WHERE 1 = 1
         """
-        parametros.extend([termo, termo, termo, termo])
+        parametros = []
+        if busca:
+            termo = f"%{busca}%"
+            consulta += """
+                AND (mensagem LIKE ? OR canal LIKE ? OR loja LIKE ? OR cupom LIKE ?)
+            """
+            parametros.extend([termo, termo, termo, termo])
+        if loja:
+            consulta += " AND loja = ?"
+            parametros.append(loja)
+        if cupom == "com":
+            consulta += " AND cupom IS NOT NULL AND TRIM(cupom) <> ''"
+        elif cupom == "sem":
+            consulta += " AND (cupom IS NULL OR TRIM(cupom) = '')"
+        data_sql = (
+            "substr(data, 7, 4) || '-' || "
+            "substr(data, 4, 2) || '-' || substr(data, 1, 2)"
+        )
+        if data_inicio:
+            consulta += f" AND {data_sql} >= ?"
+            parametros.append(data_inicio)
+        if data_fim:
+            consulta += f" AND {data_sql} <= ?"
+            parametros.append(data_fim)
+        preco_sql = (
+            "CAST(REPLACE(REPLACE(REPLACE(REPLACE("
+            "preco, 'R$', ''), '.', ''), ',', '.'), ' ', '') AS REAL)"
+        )
+        if preco_min:
+            consulta += f" AND {preco_sql} >= ?"
+            parametros.append(float(preco_min))
+        if preco_max:
+            consulta += f" AND {preco_sql} <= ?"
+            parametros.append(float(preco_max))
+        consulta += " ORDER BY id DESC"
+        if limite is not None:
+            consulta += " LIMIT ?"
+            parametros.append(int(limite))
+        resultados = conexao.execute(consulta, parametros).fetchall()
+        return [dict(item) for item in resultados]
+    finally:
+        conexao.close()
 
-    if loja:
-        consulta += " AND loja = ?"
-        parametros.append(loja)
 
-    if cupom == "com":
-        consulta += " AND cupom IS NOT NULL AND TRIM(cupom) <> ''"
-    elif cupom == "sem":
-        consulta += " AND (cupom IS NULL OR TRIM(cupom) = '')"
+def gerar_xlsx_promocoes(itens):
+    """Gera XLSX sem dependências externas."""
+    colunas = ["ID", "Data", "Canal", "Promoção", "Link", "Preço", "Cupom", "Loja"]
+    linhas = [colunas]
+    for item in itens:
+        linhas.append([item.get(k, "") for k in
+                       ("id", "data", "canal", "mensagem", "link", "preco", "cupom", "loja")])
 
-    data_sql = (
-        "substr(data, 7, 4) || '-' || "
-        "substr(data, 4, 2) || '-' || "
-        "substr(data, 1, 2)"
-    )
+    def letra(n):
+        s = ""
+        while n:
+            n, r = divmod(n - 1, 26)
+            s = chr(65 + r) + s
+        return s
 
-    if data_inicio:
-        consulta += f" AND {data_sql} >= ?"
-        parametros.append(data_inicio)
+    xml_rows = []
+    for ri, row in enumerate(linhas, 1):
+        cells = []
+        for ci, value in enumerate(row, 1):
+            ref = f"{letra(ci)}{ri}"
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                cells.append(f'<c r="{ref}"><v>{value}</v></c>')
+            else:
+                value = xml_escape("" if value is None else str(value))
+                cells.append(f'<c r="{ref}" t="inlineStr"><is><t xml:space="preserve">{value}</t></is></c>')
+        xml_rows.append(f'<row r="{ri}">{"".join(cells)}</row>')
 
-    if data_fim:
-        consulta += f" AND {data_sql} <= ?"
-        parametros.append(data_fim)
-
-    # Converte preços brasileiros em números para permitir comparações.
-    # Ex.: "R$ 1.234,56" passa a ser 1234.56.
-    preco_sql = (
-        "CAST(REPLACE(REPLACE(REPLACE(REPLACE("
-        "preco, 'R$', ''), '.', ''), ',', '.'), ' ', '') AS REAL)"
-    )
-
-    if preco_min:
-        consulta += f" AND {preco_sql} >= ?"
-        parametros.append(float(preco_min))
-
-    if preco_max:
-        consulta += f" AND {preco_sql} <= ?"
-        parametros.append(float(preco_max))
-
-    consulta += " ORDER BY id DESC LIMIT 200"
-
-    resultados = conexao.execute(consulta, parametros).fetchall()
-    conexao.close()
-
-    return [dict(item) for item in resultados]
+    sheet = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+             f'<sheetData>{"".join(xml_rows)}</sheetData></worksheet>')
+    workbook = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                '<sheets><sheet name="Promocoes" sheetId="1" r:id="rId1"/></sheets></workbook>')
+    root_rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                 '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+                 'Target="xl/workbook.xml"/></Relationships>')
+    book_rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                 '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+                 'Target="worksheets/sheet1.xml"/></Relationships>')
+    types = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+             '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+             '<Default Extension="xml" ContentType="application/xml"/>'
+             '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+             '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+             '</Types>')
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", types)
+        z.writestr("_rels/.rels", root_rels)
+        z.writestr("xl/workbook.xml", workbook)
+        z.writestr("xl/_rels/workbook.xml.rels", book_rels)
+        z.writestr("xl/worksheets/sheet1.xml", sheet)
+    return out.getvalue()
 
 
 def buscar_promocao_detalhe(promocao_id):
@@ -198,10 +251,28 @@ class Servidor(BaseHTTPRequestHandler):
             self.responder_json({"erro": "Página não encontrada."}, 404)
             return
         conteudo = arquivo.read_bytes()
-        tipo = tipo or ("text/html; charset=utf-8" if arquivo.suffix == ".html" else "text/plain; charset=utf-8")
+        tipo = tipo or {
+            ".html": "text/html; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8",
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".svg": "image/svg+xml",
+            ".ico": "image/x-icon",
+        }.get(arquivo.suffix.lower(), "application/octet-stream")
         self.send_response(200)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(conteudo)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(conteudo)
+
+    def responder_arquivo(self, conteudo, tipo, nome):
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(conteudo)))
+        self.send_header("Content-Disposition", f'attachment; filename="{nome}"')
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(conteudo)
@@ -223,6 +294,16 @@ class Servidor(BaseHTTPRequestHandler):
                 self._servir_arquivo(PASTA_SITE / "login.html")
             return
 
+        # Recursos necess?rios para exibir a tela p?blica de login.
+        # Somente estes arquivos ficam liberados sem autentica??o.
+        if pagina.path in ("/login.css", "/logo.png"):
+            recurso = (PASTA_SITE / pagina.path.lstrip("/")).resolve()
+            if not recurso.is_relative_to(PASTA_SITE.resolve()):
+                self.responder_json({"erro": "P?gina n?o encontrada."}, 404)
+                return
+            self._servir_arquivo(recurso)
+            return
+
         if pagina.path == "/api/me":
             if not usuario:
                 self.responder_json({"autenticado": False}, 401)
@@ -235,6 +316,20 @@ class Servidor(BaseHTTPRequestHandler):
                 self.responder_json({"erro": "Não autenticado."}, 401)
             else:
                 self._redirecionar("/login")
+            return
+
+        if pagina.path == "/api/admin/bot/logs":
+            if usuario["papel"] != "admin":
+                self.responder_json({"erro": "Acesso negado."}, 403)
+            else:
+                self.responder_json(bot_controller.logs_recentes())
+            return
+
+        if pagina.path == "/api/admin/bot/status":
+            if usuario["papel"] != "admin":
+                self.responder_json({"erro": "Acesso negado."}, 403)
+            else:
+                self.responder_json(bot_controller.status())
             return
 
         if pagina.path in ("/admin", "/admin.html"):
@@ -256,6 +351,47 @@ class Servidor(BaseHTTPRequestHandler):
                 self.responder_json({"erro": "Acesso negado."}, 403)
             else:
                 self.responder_json({"items": auth_store.listar_canais()})
+            return
+
+        if pagina.path in ("/api/exportar/csv", "/api/exportar/xlsx"):
+            filtros = parse_qs(pagina.query)
+            busca = filtros.get("busca", [""])[0].strip()
+            loja = filtros.get("loja", [""])[0].strip()
+            cupom = filtros.get("cupom", ["todos"])[0].strip()
+            data_inicio = filtros.get("data_inicio", [""])[0].strip()
+            data_fim = filtros.get("data_fim", [""])[0].strip()
+            preco_min = filtros.get("preco_min", [""])[0].strip()
+            preco_max = filtros.get("preco_max", [""])[0].strip()
+            try:
+                if preco_min and float(preco_min) < 0:
+                    raise ValueError()
+                if preco_max and float(preco_max) < 0:
+                    raise ValueError()
+                if preco_min and preco_max and float(preco_min) > float(preco_max):
+                    raise ValueError()
+                itens = buscar_promocoes(
+                    busca, loja, cupom, data_inicio, data_fim,
+                    preco_min, preco_max, limite=None
+                )
+            except ValueError:
+                self.responder_json({"erro": "Informe uma faixa de preço válida."}, 400)
+                return
+
+            if pagina.path.endswith("/csv"):
+                buffer = io.StringIO(newline="")
+                writer = csv.writer(buffer, delimiter=";")
+                writer.writerow(["ID", "Data", "Canal", "Promoção", "Link", "Preço", "Cupom", "Loja"])
+                for item in itens:
+                    writer.writerow([item.get(k, "") for k in
+                                     ("id", "data", "canal", "mensagem", "link", "preco", "cupom", "loja")])
+                conteudo = ("\\ufeff" + buffer.getvalue()).encode("utf-8")
+                self.responder_arquivo(conteudo, "text/csv; charset=utf-8", "botpromos_relatorio.csv")
+            else:
+                self.responder_arquivo(
+                    gerar_xlsx_promocoes(itens),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "botpromos_relatorio.xlsx"
+                )
             return
 
         if pagina.path == "/api/estatisticas":
@@ -294,7 +430,30 @@ class Servidor(BaseHTTPRequestHandler):
             except ValueError:
                 self.responder_json({"erro": "Informe uma faixa de preço válida."}, 400)
                 return
-            self.responder_json({"items": buscar_promocoes(busca, loja, cupom, data_inicio, data_fim, preco_min, preco_max)})
+            try:
+                pagina_num = max(1, int(filtros.get("pagina", ["1"])[0]))
+                por_pagina = int(filtros.get("por_pagina", ["25"])[0])
+                if por_pagina not in (10, 25, 50, 100):
+                    por_pagina = 25
+            except (ValueError, TypeError):
+                pagina_num, por_pagina = 1, 25
+
+            todos = buscar_promocoes(
+                busca, loja, cupom, data_inicio, data_fim,
+                preco_min, preco_max, limite=None
+            )
+            total = len(todos)
+            total_paginas = max(1, (total + por_pagina - 1) // por_pagina)
+            pagina_num = min(pagina_num, total_paginas)
+            inicio = (pagina_num - 1) * por_pagina
+            itens_pagina = todos[inicio:inicio + por_pagina]
+            self.responder_json({
+                "items": itens_pagina,
+                "total": total,
+                "pagina": pagina_num,
+                "por_pagina": por_pagina,
+                "total_paginas": total_paginas
+            })
             return
         if pagina.path == "/":
             self._servir_arquivo(PASTA_SITE / "index.html")
@@ -354,6 +513,16 @@ class Servidor(BaseHTTPRequestHandler):
             self.responder_json({"erro": "Acesso permitido somente ao administrador."}, 403)
             return
         try:
+            if pagina.path == "/api/admin/bot/iniciar":
+                resultado = bot_controller.iniciar()
+                self.responder_json(resultado)
+                return
+
+            if pagina.path == "/api/admin/bot/desligar":
+                resultado = bot_controller.desligar()
+                self.responder_json(resultado)
+                return
+
             if pagina.path == "/api/admin/usuarios":
                 auth_store.criar_funcionario(str(dados.get("usuario", "")), str(dados.get("nome", "")), str(dados.get("senha", "")))
                 self.responder_json({"ok": True}, 201)
@@ -372,6 +541,10 @@ class Servidor(BaseHTTPRequestHandler):
                 auth_store.alterar_canal(cid, bool(dados.get("ativo")))
                 self.responder_json({"ok": True})
                 return
+
+        except RuntimeError as erro:
+            self.responder_json({"erro": str(erro)}, 409)
+            return
         except (ValueError, TypeError) as erro:
             self.responder_json({"erro": str(erro)}, 400)
             return
